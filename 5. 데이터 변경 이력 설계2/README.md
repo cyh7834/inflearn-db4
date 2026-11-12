@@ -2276,3 +2276,33 @@ SELECT * FROM audit_log
 WHERE changed_at BETWEEN '2026-03-15 00:00:00' AND '2026-03-15 23:59:59'
 ORDER BY changed_at;
 ```
+
+### 단점
+
+**단점 1: 특정 테이블의 상세 이력 조회가 불편하다**
+
+JSON에서 특정 필드를 추출해야 하므로 쿼리가 복잡해진다.
+
+```sql
+-- 상품 가격 변경 이력을 조회하려면 JSON 파싱이 필요하다
+SELECT
+    audit_id,
+    JSON_EXTRACT(old_data, '$.price') AS old_price,
+    JSON_EXTRACT(new_data, '$.price') AS new_price,
+    changed_at
+FROM audit_log
+WHERE table_name = 'product' AND record_id = '1'
+ORDER BY changed_at;
+```
+
+**단점 2: 시점 복원이 어렵다**
+
+특정 시점의 데이터를 복원하려면 JSON을 파싱하고 재구성해야 한다.
+
+**단점 3: 테이블이 매우 커진다**
+
+모든 테이블의 변경이 하나의 테이블에 쌓이므로 빠르게 커진다.
+
+**단점 4: 인덱스 효율이 떨어질 수 있다**
+
+`(table_name, record_id)` 조합으로 조회해야 하므로 인덱스 효율이 테이블별 이력 테이블보다 떨어질 수 있다.
