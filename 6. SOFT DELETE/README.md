@@ -18,3 +18,57 @@
 ## SOFT DELETE가 필요한 이유
 
 실무에서 데이터를 삭제할 때 가장 먼저 고민해야 할 것은 "정말로 데이터를 지워도 될까?"라는 질문이다. 데이터 삭제 시 발생할 수 있는 문제점을 살펴보고, 왜 SOFT DELETE라는 기법이 필요한지 알아본다.
+
+### 문제 상황 - 데이터를 실수로 삭제했다
+
+쇼핑몰에서 회원 관리를 하고 있다고 가정한다. 먼저 간단한 회원 테이블을 만든다.
+
+```sql
+DROP TABLE IF EXISTS member;
+CREATE TABLE member (
+    member_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    phone VARCHAR(20),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO member (username, email, phone) VALUES
+('kim', 'kim@example.com', '010-1111-1111'),
+('lee', 'lee@example.com', '010-2222-2222'),
+('park', 'park@example.com', '010-3333-3333'),
+('choi', 'choi@example.com', '010-4444-4444');
+```
+
+```sql
+SELECT * FROM member;
+```
+
+**[실행 결과]**
+
+| member_id | username | email | phone | created_at |
+| --- | --- | --- | --- | --- |
+| 1 | kim | kim@example.com | 010-1111-1111 | ... |
+| 2 | lee | lee@example.com | 010-2222-2222 | ... |
+| 3 | park | park@example.com | 010-3333-3333 | ... |
+| 4 | choi | choi@example.com | 010-4444-4444 | ... |
+
+이제 `park` 회원이 탈퇴를 요청해서 삭제했다고 가정한다.
+
+```sql
+DELETE FROM member WHERE member_id = 3;
+```
+
+```sql
+SELECT * FROM member;
+```
+
+**[실행 결과]**
+
+| member_id | username | email | phone | created_at |
+| --- | --- | --- | --- | --- |
+| 1 | kim | kim@example.com | 010-1111-1111 | ... |
+| 2 | lee | lee@example.com | 010-2222-2222 | ... |
+| 4 | choi | choi@example.com | 010-4444-4444 | ... |
+
+데이터가 깔끔하게 삭제되었다. 그런데 문제가 발생했다.
