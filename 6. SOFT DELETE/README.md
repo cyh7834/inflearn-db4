@@ -90,3 +90,141 @@ SELECT * FROM member WHERE username = 'park';
 아무것도 없다. `DELETE`로 삭제한 데이터는 영구적으로 사라진다. 데이터베이스에서 물리적으로 제거되었기 때문에 일반적인 방법으로는 복구할 수 없다.
 
 물론 데이터베이스 백업이나 데이터베이스 로그를 통해 복구할 수 있지만 시간이 오래 걸린다. DBA에게 요청하고, 백업 파일을 찾고, 데이터를 추출하는 과정이 필요하다. 고객은 그동안 기다려야 한다.
+
+### 문제 2 - 연관된 데이터가 함께 사라진다
+
+더 심각한 문제가 있다. 회원이 주문한 데이터가 있다면 어떻게 될까?
+
+```sql
+DROP TABLE IF EXISTS payments; -- 이전에 학습한 테이블
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS member;
+
+CREATE TABLE member (
+    member_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE orders (
+    order_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    member_id BIGINT NOT NULL,
+    product_name VARCHAR(100) NOT NULL,
+    amount INT NOT NULL,
+    order_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (member_id) REFERENCES member(member_id)
+);
+```
+
+데이터를 입력한다.
+
+```sql
+INSERT INTO member (username, email) VALUES
+('kim', 'kim@example.com'),
+('lee', 'lee@example.com'),
+('park', 'park@example.com');
+
+INSERT INTO orders (member_id, product_name, amount) VALUES
+(1, '노트북', 1500000),
+(2, '키보드', 150000),
+(3, '마우스', 50000),
+(3, '모니터', 300000);
+```
+
+`park` 회원은 주문 내역이 2건 있다.
+
+```sql
+SELECT m.username, o.product_name, o.amount
+FROM member m
+JOIN orders o ON m.member_id = o.member_id
+WHERE m.username = 'park';
+```
+
+**[실행 결과]**
+
+| username | product_name | amount |
+| --- | --- | --- |
+| park | 마우스 | 50000 |
+| park | 모니터 | 300000 |
+
+이제 `park` 회원을 삭제하려고 하면 어떻게 될까?
+
+```sql
+SET SQL_SAFE_UPDATES = 0; -- 안전 업데이트 모드 끄기
+DELETE FROM member WHERE username = 'park';
+SET SQL_SAFE_UPDATES = 1; -- 안전 업데이트 모드 활성화
+```
+
+**[실행 결과]**
+
+```
+Error Code: 1451. Cannot delete or update a parent row: a foreign key
+constraint fails (`my_shop4`.`orders`, CONSTRAINT `orders_ibfk_1` FOREIGN KEY
+(`member_id`) REFERENCES `member` (`member_id`))
+```
+
+외래 키 제약 조건 때문에 삭제가 실패한다. 주문 테이블에서 `park` 회원을 참조하고 있기 때문이다. 이 문제를 해결하는 방법은 몇 가지가 있다.
+
+**방법 1 - 연관된 데이터를 먼저 삭제**
+
+```sql
+-- 주문 데이터 먼저 삭제
+DELETE FROM orders WHERE member_id = 3;
+-- 그 다음 회원 삭제
+DELETE FROM member WHERE member_id = 3;
+```
+
+이 방법은 주문 데이터까지 모두 사라진다. 매출 분석, 통계, 감사(audit) 등을 위해 주문 데이터가 필요하다면 큰 문제가 된다.
+
+**방법 2 - CASCADE 옵션 사용**
+
+테이블 생성 시 `ON DELETE CASCADE` 옵션을 사용하면 부모 데이터 삭제 시 자식 데이터도 자동으로 삭제된다.
+
+```sql
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS member;
+
+CREATE TABLE member (
+    member_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE orders (
+    order_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    member_id BIGINT NOT NULL,
+    product_name VARCHAR(100) NOT NULL,
+    amount INT NOT NULL,
+    order_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (member_id) REFERENCES member(member_id) ON DELETE CASCADE
+);
+```
+
+데이터를 입력하고 삭제해 보면 연관된 데이터가 함께 제거된다. 하지만 이 방법도 결국 주문 데이터가 사라지는 것은 마찬가지다. 오히려 자동으로 삭제되기 때문에 실수로 대량의 데이터가 삭제될 위험이 있다.
+
+**방법 3 - SET NULL 옵션 사용**
+
+```sql
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS member;
+
+CREATE TABLE member (
+    member_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE orders (
+    order_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    member_id BIGINT,  -- NULL 허용
+    product_name VARCHAR(100) NOT NULL,
+    amount INT NOT NULL,
+    order_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (member_id) REFERENCES member(member_id) ON DELETE SET NULL
+);
+```
+
+데이터를 입력하고 삭제해 보면 `orders` 테이블의 `member_id`에 `NULL`이 입력된다. 주문 데이터는 유지되지만, 누가 주문했는지 알 수 없게 된다. "이 주문을 누가 했지?"라는 질문에 답할 수 없다.
