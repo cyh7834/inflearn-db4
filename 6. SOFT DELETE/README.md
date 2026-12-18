@@ -267,3 +267,7 @@ SELECT * FROM member WHERE username = 'park';
 | 삭제 시점 불명 | 데이터가 언제 삭제되었는지 알 수 없다 |
 
 이런 문제들을 해결하기 위해 **SOFT DELETE**라는 기법이 등장했다.
+
+## SOFT DELETE - is_deleted 컬럼 방식
+
+HARD DELETE의 문제를 해결하는 SOFT DELETE를 알아본다. 가장 기본적인 방식인 `is_deleted` 컬럼을 사용하는 방법부터 시작한다.
