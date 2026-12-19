@@ -271,3 +271,44 @@ SELECT * FROM member WHERE username = 'park';
 ## SOFT DELETE - is_deleted 컬럼 방식
 
 HARD DELETE의 문제를 해결하는 SOFT DELETE를 알아본다. 가장 기본적인 방식인 `is_deleted` 컬럼을 사용하는 방법부터 시작한다.
+
+### SOFT DELETE란?
+
+SOFT DELETE는 데이터를 실제로 삭제하지 않고, 삭제되었다는 표시만 해 두는 방식이다. 데이터베이스에서 물리적으로 제거하는 대신 "이 데이터는 삭제된 것으로 간주해라"라는 표시를 남긴다. 보통 **논리적 삭제**라고 한다.
+
+가장 간단한 방법은 `is_deleted`라는 컬럼을 추가하는 것이다.
+
+```sql
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS member;
+
+CREATE TABLE member (
+    member_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    phone VARCHAR(20),
+    is_deleted BOOLEAN DEFAULT FALSE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO member (username, email, phone) VALUES
+('kim', 'kim@example.com', '010-1111-1111'),
+('lee', 'lee@example.com', '010-2222-2222'),
+('park', 'park@example.com', '010-3333-3333'),
+('choi', 'choi@example.com', '010-4444-4444');
+```
+
+```sql
+SELECT * FROM member;
+```
+
+**[실행 결과]**
+
+| member_id | username | email | phone | is_deleted | created_at |
+| --- | --- | --- | --- | --- | --- |
+| 1 | kim | kim@example.com | 010-1111-1111 | 0 | 2026-01-15 10:00:00 |
+| 2 | lee | lee@example.com | 010-2222-2222 | 0 | 2026-01-15 10:00:00 |
+| 3 | park | park@example.com | 010-3333-3333 | 0 | 2026-01-15 10:00:00 |
+| 4 | choi | choi@example.com | 010-4444-4444 | 0 | 2026-01-15 10:00:00 |
+
+모든 회원의 `is_deleted`가 `0`이다. 아직 아무도 삭제되지 않았다는 뜻이다.
