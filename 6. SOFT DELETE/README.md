@@ -312,3 +312,29 @@ SELECT * FROM member;
 | 4 | choi | choi@example.com | 010-4444-4444 | 0 | 2026-01-15 10:00:00 |
 
 모든 회원의 `is_deleted`가 `0`이다. 아직 아무도 삭제되지 않았다는 뜻이다.
+
+### SOFT DELETE 실행하기
+
+이제 `park` 회원이 탈퇴를 요청했다. HARD DELETE와 달리 `DELETE` 문이 아닌 `UPDATE` 문을 사용한다.
+
+```sql
+-- SOFT DELETE: 실제로 삭제하지 않고 is_deleted를 TRUE(1)로 변경
+UPDATE member
+SET is_deleted = TRUE
+WHERE member_id = 3;
+```
+
+```sql
+SELECT * FROM member;
+```
+
+**[실행 결과]**
+
+| member_id | username | email | phone | is_deleted | created_at |
+| --- | --- | --- | --- | --- | --- |
+| 1 | kim | kim@example.com | 010-1111-1111 | 0 | 2026-01-15 10:00:00 |
+| 2 | lee | lee@example.com | 010-2222-2222 | 0 | 2026-01-15 10:00:00 |
+| 3 | park | park@example.com | 010-3333-3333 | 1 | 2026-01-15 10:00:00 |
+| 4 | choi | choi@example.com | 010-4444-4444 | 0 | 2026-01-15 10:00:00 |
+
+`park` 회원의 `is_deleted`가 `TRUE(1)`로 변경되었다. 데이터는 그대로 있지만, "삭제된 것으로 간주"하라는 표시가 되었다.
