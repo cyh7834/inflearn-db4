@@ -338,3 +338,22 @@ SELECT * FROM member;
 | 4 | choi | choi@example.com | 010-4444-4444 | 0 | 2026-01-15 10:00:00 |
 
 `park` 회원의 `is_deleted`가 `TRUE(1)`로 변경되었다. 데이터는 그대로 있지만, "삭제된 것으로 간주"하라는 표시가 되었다.
+
+### 삭제되지 않은 데이터만 조회하기
+
+일반적인 조회에서는 삭제된 데이터를 보여주면 안 된다. 조회할 때 `is_deleted = FALSE` 조건을 추가한다.
+
+```sql
+-- 활성 회원만 조회 (삭제되지 않은 회원)
+SELECT * FROM member WHERE is_deleted = FALSE;
+```
+
+**[실행 결과]**
+
+| member_id | username | email | phone | is_deleted | created_at |
+| --- | --- | --- | --- | --- | --- |
+| 1 | kim | kim@example.com | 010-1111-1111 | 0 | 2026-01-15 10:00:00 |
+| 2 | lee | lee@example.com | 010-2222-2222 | 0 | 2026-01-15 10:00:00 |
+| 4 | choi | choi@example.com | 010-4444-4444 | 0 | 2026-01-15 10:00:00 |
+
+사용자 입장에서는 `park` 회원이 삭제된 것처럼 보인다. 하지만 데이터는 여전히 데이터베이스에 존재한다.
