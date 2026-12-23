@@ -357,3 +357,29 @@ SELECT * FROM member WHERE is_deleted = FALSE;
 | 4 | choi | choi@example.com | 010-4444-4444 | 0 | 2026-01-15 10:00:00 |
 
 사용자 입장에서는 `park` 회원이 삭제된 것처럼 보인다. 하지만 데이터는 여전히 데이터베이스에 존재한다.
+
+### 삭제된 데이터 복구하기
+
+이제 `park` 회원이 복구를 요청했다. SOFT DELETE의 가장 큰 장점이 여기서 드러난다.
+
+```sql
+-- 복구: is_deleted를 다시 FALSE로 변경
+UPDATE member
+SET is_deleted = FALSE
+WHERE member_id = 3;
+```
+
+```sql
+SELECT * FROM member WHERE is_deleted = FALSE;
+```
+
+**[실행 결과]**
+
+| member_id | username | email | phone | is_deleted | created_at |
+| --- | --- | --- | --- | --- | --- |
+| 1 | kim | kim@example.com | 010-1111-1111 | 0 | 2026-01-15 10:00:00 |
+| 2 | lee | lee@example.com | 010-2222-2222 | 0 | 2026-01-15 10:00:00 |
+| 3 | park | park@example.com | 010-3333-3333 | 0 | 2026-01-15 10:00:00 |
+| 4 | choi | choi@example.com | 010-4444-4444 | 0 | 2026-01-15 10:00:00 |
+
+단 한 번의 `UPDATE`로 복구가 완료되었다. HARD DELETE였다면 백업에서 데이터를 찾아 복원하는 복잡한 과정이 필요했을 것이다.
