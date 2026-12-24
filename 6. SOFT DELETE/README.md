@@ -383,3 +383,65 @@ SELECT * FROM member WHERE is_deleted = FALSE;
 | 4 | choi | choi@example.com | 010-4444-4444 | 0 | 2026-01-15 10:00:00 |
 
 단 한 번의 `UPDATE`로 복구가 완료되었다. HARD DELETE였다면 백업에서 데이터를 찾아 복원하는 복잡한 과정이 필요했을 것이다.
+
+### 연관된 데이터와 함께 사용하기
+
+주문 테이블에도 SOFT DELETE를 적용한다.
+
+```sql
+DROP TABLE IF EXISTS orders;
+CREATE TABLE orders (
+    order_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    member_id BIGINT NOT NULL,
+    product_name VARCHAR(100) NOT NULL,
+    amount INT NOT NULL,
+    is_deleted BOOLEAN DEFAULT FALSE,
+    order_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (member_id) REFERENCES member(member_id)
+);
+
+INSERT INTO orders (member_id, product_name, amount) VALUES
+(1, '노트북', 1500000),
+(2, '키보드', 150000),
+(3, '마우스', 50000),
+(3, '모니터', 300000),
+(3, '헤드셋', 80000);
+```
+
+`park` 회원(`member_id = 3`)이 탈퇴하면서 주문 내역도 함께 SOFT DELETE 하고 싶다면 다음과 같이 한다.
+
+```sql
+-- 회원 SOFT DELETE
+UPDATE member SET is_deleted = TRUE WHERE member_id = 3;
+-- 해당 회원의 주문도 SOFT DELETE
+UPDATE orders SET is_deleted = TRUE WHERE member_id = 3;
+```
+
+```sql
+-- 삭제되지 않은 주문만 조회
+SELECT * FROM orders WHERE is_deleted = FALSE;
+```
+
+**[실행 결과]**
+
+| order_id | member_id | product_name | amount | is_deleted | order_date |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 노트북 | 1500000 | 0 | 2026-01-15 10:00:00 |
+| 2 | 2 | 키보드 | 150000 | 0 | 2026-01-15 10:00:00 |
+
+`park` 회원(`member_id = 3`)의 주문 3건이 모두 보이지 않는다. 하지만 데이터는 남아 있어서 필요할 때 조회할 수 있다.
+
+```sql
+-- 관리자가 삭제된 주문 포함 전체 조회
+SELECT * FROM orders;
+```
+
+**[실행 결과]**
+
+| order_id | member_id | product_name | amount | is_deleted | order_date |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 노트북 | 1500000 | 0 | 2026-01-15 10:00:00 |
+| 2 | 2 | 키보드 | 150000 | 0 | 2026-01-15 10:00:00 |
+| 3 | 3 | 마우스 | 50000 | 1 | 2026-01-15 10:00:00 |
+| 4 | 3 | 모니터 | 300000 | 1 | 2026-01-15 10:00:00 |
+| 5 | 3 | 헤드셋 | 80000 | 1 | 2026-01-15 10:00:00 |
