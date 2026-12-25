@@ -445,3 +445,46 @@ SELECT * FROM orders;
 | 3 | 3 | 마우스 | 50000 | 1 | 2026-01-15 10:00:00 |
 | 4 | 3 | 모니터 | 300000 | 1 | 2026-01-15 10:00:00 |
 | 5 | 3 | 헤드셋 | 80000 | 1 | 2026-01-15 10:00:00 |
+
+### 통계와 분석에 활용하기
+
+SOFT DELETE의 또 다른 장점은 삭제된 데이터도 분석에 활용할 수 있다는 것이다.
+
+```sql
+-- 전체 매출 (삭제된 주문 포함)
+SELECT SUM(amount) AS total_revenue FROM orders;
+```
+
+**[실행 결과]**
+
+| total_revenue |
+| --- |
+| 2080000 |
+
+```sql
+-- 활성 주문의 매출만
+SELECT SUM(amount) AS active_revenue FROM orders WHERE is_deleted = FALSE;
+```
+
+**[실행 결과]**
+
+| active_revenue |
+| --- |
+| 1650000 |
+
+```sql
+-- 탈퇴한 회원의 매출 기여도 분석
+SELECT
+    SUM(CASE WHEN is_deleted = FALSE THEN amount ELSE 0 END) AS active_revenue,
+    SUM(CASE WHEN is_deleted = TRUE THEN amount ELSE 0 END) AS churned_revenue,
+    SUM(amount) AS total_revenue
+FROM orders;
+```
+
+**[실행 결과]**
+
+| active_revenue | churned_revenue | total_revenue |
+| --- | --- | --- |
+| 1650000 | 430000 | 2080000 |
+
+이처럼 탈퇴한 회원의 데이터도 분석에 활용할 수 있다. HARD DELETE였다면 이런 분석이 불가능했을 것이다.
